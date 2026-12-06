@@ -243,6 +243,8 @@ export function Vitrine({ token, inicial }: { token: string; inicial: DadosVitri
       p_entrega: f.entrega,
       p_obs: f.obs,
       p_produtos: meus.map((i) => i.id),
+      p_endereco: f.entrega === "Entrega" ? f.endereco : null,
+      p_acessorios: Object.entries(f.acessorios).filter(([, q]) => q > 0).map(([id, qtd]) => ({ id, qtd })),
     });
     await carregar();
     if (error || !data) return { ok: false, motivo: "rede" };
@@ -279,7 +281,7 @@ export function Vitrine({ token, inicial }: { token: string; inicial: DadosVitri
   return (
     <LayoutGroup>
       <main className="mx-auto min-h-dvh w-full max-w-[1180px] px-4 pb-32 lg:px-8">
-        <Cabecalho loja={dados.loja} aparelhos={itens.length} />
+        <Cabecalho loja={dados.loja} revendedor={dados.revendedor.nome} aparelhos={itens.length} />
         <BarraBusca busca={busca} onBusca={setBusca} visao={visao} onVisao={setVisao} />
 
         {itens.length === 0 ? (
@@ -397,7 +399,7 @@ export function Vitrine({ token, inicial }: { token: string; inicial: DadosVitri
       </AnimatePresence>
 
       <AnimatePresence>
-        {camada?.tipo === "pedido" && <FecharPedido itens={meus} loja={dados.loja} onFechar={fecharCamada} onSoltar={soltar} enviar={enviar} />}
+        {camada?.tipo === "pedido" && <FecharPedido itens={meus} loja={dados.loja} revendedor={dados.revendedor} acessorios={dados.acessorios} onFechar={fecharCamada} onSoltar={soltar} enviar={enviar} />}
       </AnimatePresence>
 
       {/* O aparelho "voa" da lista para a bandeja */}

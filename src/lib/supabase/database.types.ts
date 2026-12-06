@@ -165,6 +165,63 @@ export type Database = {
           },
         ]
       }
+      cat_acessorios: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          empresa_id: string
+          id: string
+          nome: string
+          ordem: number
+          preco: number
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          empresa_id: string
+          id?: string
+          nome: string
+          ordem?: number
+          preco: number
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          empresa_id?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          preco?: number
+        }
+        Relationships: []
+      }
+      cat_revendedores: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          empresa_id: string
+          id: string
+          parceiro_id: string
+          token: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          empresa_id: string
+          id?: string
+          parceiro_id: string
+          token?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          empresa_id?: string
+          id?: string
+          parceiro_id?: string
+          token?: string
+        }
+        Relationships: []
+      }
       cat_categorias: {
         Row: {
           ativa: boolean
@@ -543,6 +600,7 @@ export type Database = {
       }
       cat_lojas: {
         Row: {
+          taxa_entrega: number
           cor_primaria: string | null
           cor_secundaria: string | null
           created_at: string
@@ -565,6 +623,7 @@ export type Database = {
           whatsapp: string | null
         }
         Insert: {
+          taxa_entrega?: number
           cor_primaria?: string | null
           cor_secundaria?: string | null
           created_at?: string
@@ -587,6 +646,7 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          taxa_entrega?: number
           cor_primaria?: string | null
           cor_secundaria?: string | null
           created_at?: string
@@ -714,6 +774,8 @@ export type Database = {
       }
       cat_pedido_itens: {
         Row: {
+          acessorio_id: string | null
+          quantidade: number
           descricao: string
           empresa_id: string
           id: string
@@ -722,6 +784,8 @@ export type Database = {
           produto_id: string | null
         }
         Insert: {
+          acessorio_id?: string | null
+          quantidade?: number
           descricao: string
           empresa_id: string
           id?: string
@@ -730,6 +794,8 @@ export type Database = {
           produto_id?: string | null
         }
         Update: {
+          acessorio_id?: string | null
+          quantidade?: number
           descricao?: string
           empresa_id?: string
           id?: string
@@ -741,6 +807,10 @@ export type Database = {
       }
       cat_pedidos: {
         Row: {
+          endereco: string | null
+          pedido_cls_id: string | null
+          revendedor_id: string | null
+          taxa_entrega: number
           atendido_em: string | null
           atendido_por: string | null
           canal: string
@@ -758,6 +828,10 @@ export type Database = {
           total: number
         }
         Insert: {
+          endereco?: string | null
+          pedido_cls_id?: string | null
+          revendedor_id?: string | null
+          taxa_entrega?: number
           atendido_em?: string | null
           atendido_por?: string | null
           canal?: string
@@ -775,6 +849,10 @@ export type Database = {
           total: number
         }
         Update: {
+          endereco?: string | null
+          pedido_cls_id?: string | null
+          revendedor_id?: string | null
+          taxa_entrega?: number
           atendido_em?: string | null
           atendido_por?: string | null
           canal?: string
@@ -3558,6 +3636,7 @@ export type Database = {
       cat_revenda_visita: { Args: { p_token: string; p_sessao: string }; Returns: undefined }
       cat_papel: { Args: { eid: string }; Returns: string }
       cat_pedido_resolver: { Args: { p_pedido: string; p_acao: string }; Returns: string }
+      cat_pedido_taxa: { Args: { p_pedido: string; p_taxa: number }; Returns: number }
       cat_revenda_pedir: {
         Args: {
           p_token: string
@@ -3568,6 +3647,8 @@ export type Database = {
           p_entrega: string
           p_obs: string
           p_produtos: string[]
+          p_endereco?: string | null
+          p_acessorios?: Json
         }
         Returns: Json
       }

@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useState } from "react";
 import { motion } from "motion/react";
-import { Check, MessageCircle, X } from "lucide-react";
+import { Check, MessageCircle, Minus, Plus, X } from "lucide-react";
 import { clsx } from "clsx";
-import { brl, corHex, NOME_PAGAMENTO, resumo, whatsappLink, type DadosVitrine, type Item } from "@/lib/aparelho";
+import { brl, corHex, NOME_PAGAMENTO, resumo, whatsappLink, type Acessorio, type DadosVitrine, type Item } from "@/lib/aparelho";
 import { Contagem } from "./contagem";
 
-export type FormPedido = { nome: string; whatsapp: string; pagamento: string; entrega: string; obs: string };
-export type ResultadoPedido = { ok: true; numero: number; total: number; ate: string } | { ok: false; motivo: string };
+export type FormPedido = { nome: string; whatsapp: string; pagamento: string; entrega: string; obs: string; endereco: string; acessorios: Record<string, number> };
+export type ResultadoPedido = { ok: true; numero: number; total: number; taxa: number; ate: string } | { ok: false; motivo: string };
 
 const NOTA_PAGAMENTO: Record<string, string> = {
   pix: "O valor da vitrine, sem acréscimo",
@@ -17,10 +17,10 @@ const NOTA_PAGAMENTO: Record<string, string> = {
   pix_cartao: "Você combina a entrada com o vendedor",
 };
 const ERROS: Record<string, string> = {
-  dados: "Confira o nome e o WhatsApp com DDD.",
+  dados: "Confira o nome, o WhatsApp com DDD e, se for entrega, o endereço.",
   ocupado: "Um dos aparelhos acabou de sair. Atualizei sua bandeja, confira e envie de novo.",
   limite: "Você já enviou vários pedidos agora há pouco. Fale com o vendedor para continuar.",
-  link: "Este link de revenda não vale mais. Peça o link novo ao vendedor.",
+  link: "Este link de revenda não vale mais. Peça o seu link ao vendedor.",
 };
 const GUARDA = "cls-rv-comprador";
 
@@ -81,33 +81,67 @@ function Opcao({ nome, valor, atual, onChange, titulo, nota }: { nome: string; v
   );
 }
 
-type Recibo = { numero: number; total: number; ate: string; itens: Item[]; form: FormPedido };
+type Recibo = { numero: number; total: number; taxa: number; ate: string; itens: Item[]; extras: { a: Acessorio; qtd: number }[]; form: FormPedido };
+
+function Quantidade({ a, qtd, onChange }: { a: Acessorio; qtd: number; onChange: (q: number) => void }) {
+  return (
+    <li className="flex items-center gap-3 border-b border-titanio py-2 last:border-0">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15.5px] font-semibold">{a.nome}</span>
+        <span className="block text-[13px] tabular-nums text-grafite">{brl(a.preco)} cada</span>
+      </span>
+      <span className="flex items-center gap-1">
+        <button type="button" onClick={() => onChange(Math.max(0, qtd - 1))} disabled={!qtd} aria-label={`Tirar um ${a.nome}`} className="grid h-11 w-11 place-items-center rounded-xl bg-titanio disabled:opacity-40">
+          <Minus size={16} />
+        </button>
+        <span aria-live="polite" className="w-7 text-center font-display text-[17px] font-bold tabular-nums">{qtd}</span>
+        <button type="button" onClick={() => onChange(Math.min(50, qtd + 1))} aria-label={`Pôr mais um ${a.nome}`} className="grid h-11 w-11 place-items-center rounded-xl bg-ultramar text-white">
+          <Plus size={16} />
+        </button>
+      </span>
+    </li>
+  );
+}
 
 /** A folha de fechamento: confere a bandeja, escolhe como paga e como recebe, e envia. */
 export function FecharPedido({
   itens,
   loja,
+  revendedor,
+  acessorios,
   onFechar,
   onSoltar,
   enviar,
 }: {
   itens: Item[];
   loja: DadosVitrine["loja"];
+  revendedor: DadosVitrine["revendedor"];
+  acessorios: Acessorio[];
   onFechar: () => void;
   onSoltar: (item: Item) => void;
   enviar: (f: FormPedido) => Promise<ResultadoPedido>;
 }) {
-  const [form, setForm] = useState<FormPedido>({ nome: "", whatsapp: "", pagamento: "pix", entrega: loja.retiradas[0] ?? "Entrega", obs: "" });
+  const [form, setForm] = useState<FormPedido>({
+    nome: revendedor.nome,
+    whatsapp: revendedor.whatsapp,
+    pagamento: "pix",
+    entrega: loja.retiradas[0] ?? "Entrega",
+    obs: "",
+    endereco: "",
+    acessorios: {},
+  });
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [recibo, setRecibo] = useState<Recibo | null>(null);
-  const total = itens.reduce((s, i) => s + i.preco, 0);
-  const campo = (k: keyof FormPedido) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const extras = acessorios.map((a) => ({ a, qtd: form.acessorios[a.id] ?? 0 })).filter((x) => x.qtd > 0);
+  const taxa = form.entrega === "Entrega" ? loja.taxa_entrega : 0;
+  const total = itens.reduce((s, i) => s + i.preco, 0) + extras.reduce((s, x) => s + x.a.preco * x.qtd, 0) + taxa;
+  const campo = (k: "nome" | "whatsapp" | "pagamento" | "entrega" | "obs" | "endereco") => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
     try {
       const salvo = JSON.parse(localStorage.getItem(GUARDA) ?? "null");
-      if (salvo?.nome) setForm((f) => ({ ...f, nome: salvo.nome, whatsapp: salvo.whatsapp ?? "" }));
+      if (salvo?.nome) setForm((f) => ({ ...f, nome: salvo.nome, whatsapp: salvo.whatsapp || f.whatsapp, endereco: salvo.endereco ?? "" }));
     } catch {
       // sem memória do navegador, o formulário só começa vazio
     }
@@ -121,6 +155,7 @@ export function FecharPedido({
     const digitos = form.whatsapp.replace(/\D/g, "");
     if (form.nome.trim().length < 2) return setErro("Diga seu nome ou o da loja.");
     if (digitos.length < 10 || digitos.length > 13) return setErro("Informe o WhatsApp com DDD.");
+    if (form.entrega === "Entrega" && form.endereco.trim().length < 8) return setErro("Informe o endereço da entrega: rua, número e bairro.");
     setErro(null);
     setEnviando(true);
     const snapshot = itens;
@@ -128,14 +163,14 @@ export function FecharPedido({
     setEnviando(false);
     if (!r.ok) return setErro(ERROS[r.motivo] ?? "Não deu para enviar agora. Tente de novo em instantes.");
     try {
-      localStorage.setItem(GUARDA, JSON.stringify({ nome: form.nome.trim(), whatsapp: form.whatsapp }));
+      localStorage.setItem(GUARDA, JSON.stringify({ nome: form.nome.trim(), whatsapp: form.whatsapp, endereco: form.endereco.trim() }));
     } catch {
       // segue sem lembrar
     }
-    setRecibo({ numero: r.numero, total: r.total, ate: r.ate, itens: snapshot, form });
+    setRecibo({ numero: r.numero, total: r.total, taxa: r.taxa, ate: r.ate, itens: snapshot, extras, form });
   }
 
-  const entregaTexto = (v: string) => (v === "Entrega" ? "Entrega" : `Retirada em ${v}`);
+  const entregaTexto = (v: string) => (v === "Entrega" ? "Entrega por motoboy" : `Retirada em ${v}`);
 
   return (
     <motion.div
@@ -189,6 +224,20 @@ export function FecharPedido({
                     <span className="font-display text-[15.5px] font-bold tabular-nums">{brl(i.preco)}</span>
                   </li>
                 ))}
+                {recibo.extras.map((x) => (
+                  <li key={x.a.id} className="flex items-center justify-between gap-3 border-b border-dashed border-nevoa py-2.5 text-[15px]">
+                    <span className="min-w-0 truncate">
+                      {x.qtd}× {x.a.nome}
+                    </span>
+                    <span className="font-display text-[15.5px] font-bold tabular-nums">{brl(x.a.preco * x.qtd)}</span>
+                  </li>
+                ))}
+                {recibo.taxa > 0 && (
+                  <li className="flex items-center justify-between gap-3 border-b border-dashed border-nevoa py-2.5 text-[15px]">
+                    <span>Entrega por motoboy</span>
+                    <span className="font-display text-[15.5px] font-bold tabular-nums">{brl(recibo.taxa)}</span>
+                  </li>
+                )}
               </ul>
               <dl className="mt-4 grid grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 text-[14.5px]">
                 <dt className="text-grafite">Comprador</dt>
@@ -196,7 +245,10 @@ export function FecharPedido({
                 <dt className="text-grafite">Pagamento</dt>
                 <dd className="font-medium">{NOME_PAGAMENTO[recibo.form.pagamento]}</dd>
                 <dt className="text-grafite">Recebe</dt>
-                <dd className="font-medium">{entregaTexto(recibo.form.entrega)}</dd>
+                <dd className="font-medium">
+                  {entregaTexto(recibo.form.entrega)}
+                  {recibo.form.entrega === "Entrega" && <span className="block font-normal text-grafite">{recibo.form.endereco}</span>}
+                </dd>
               </dl>
               <p className="mt-4 flex items-baseline justify-between">
                 <span className="text-[14.5px] text-grafite">Total</span>
@@ -210,8 +262,12 @@ export function FecharPedido({
                   href={whatsappLink(
                     loja.whatsapp,
                     `Olá! Enviei o pedido nº ${recibo.numero} pela vitrine de revenda.\n` +
-                      recibo.itens.map((i) => `• ${i.nome} · ${resumo(i)} — ${brl(i.preco)}`).join("\n") +
-                      `\nTotal: ${brl(recibo.total)}\nPagamento: ${NOME_PAGAMENTO[recibo.form.pagamento]}\n${entregaTexto(recibo.form.entrega)}\n— ${recibo.form.nome}`,
+                      [
+                        ...recibo.itens.map((i) => `• ${i.nome} · ${resumo(i)} — ${brl(i.preco)}`),
+                        ...recibo.extras.map((x) => `• ${x.qtd}× ${x.a.nome} — ${brl(x.a.preco * x.qtd)}`),
+                      ].join("\n") +
+                      (recibo.taxa > 0 ? `\nEntrega: ${recibo.form.endereco} — ${brl(recibo.taxa)}` : `\n${entregaTexto(recibo.form.entrega)}`) +
+                      `\nTotal: ${brl(recibo.total)}\nPagamento: ${NOME_PAGAMENTO[recibo.form.pagamento]}\n— ${recibo.form.nome}`,
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -257,6 +313,24 @@ export function FecharPedido({
                 </ul>
               )}
 
+              {acessorios.length > 0 && (
+                <section aria-labelledby="titulo-acessorios">
+                  <h3 id="titulo-acessorios" className="font-display text-[20px] font-semibold tracking-tight">
+                    Precisa de acessórios?
+                  </h3>
+                  <ul className="mt-2.5 rounded-[20px] bg-branco pl-4 pr-1.5">
+                    {acessorios.map((a) => (
+                      <Quantidade
+                        key={a.id}
+                        a={a}
+                        qtd={form.acessorios[a.id] ?? 0}
+                        onChange={(q) => setForm((f) => ({ ...f, acessorios: { ...f.acessorios, [a.id]: q } }))}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <fieldset>
                 <legend className="font-display text-[20px] font-semibold tracking-tight">Como vai pagar?</legend>
                 <div className="mt-2.5 grid gap-2">
@@ -270,9 +344,32 @@ export function FecharPedido({
                 <legend className="font-display text-[20px] font-semibold tracking-tight">Como recebe?</legend>
                 <div className="mt-2.5 grid grid-cols-2 gap-2">
                   {[...loja.retiradas, "Entrega"].map((v) => (
-                    <Opcao key={v} nome="entrega" valor={v} atual={form.entrega} onChange={campo("entrega")} titulo={entregaTexto(v)} />
+                    <Opcao
+                      key={v}
+                      nome="entrega"
+                      valor={v}
+                      atual={form.entrega}
+                      onChange={campo("entrega")}
+                      titulo={entregaTexto(v)}
+                      nota={v === "Entrega" ? `+ ${brl(loja.taxa_entrega)}` : "Sem custo"}
+                    />
                   ))}
                 </div>
+                {form.entrega === "Entrega" && (
+                  <label className="mt-3 grid gap-1.5 text-[14px] font-medium text-grafite">
+                    Endereço da entrega
+                    <textarea
+                      value={form.endereco}
+                      onChange={(e) => campo("endereco")(e.target.value)}
+                      rows={2}
+                      maxLength={300}
+                      autoComplete="street-address"
+                      placeholder="Rua, número, complemento e bairro"
+                      className="rounded-campo border border-nevoa bg-branco px-3.5 py-2.5 text-[16px] font-normal text-tinta placeholder:text-nevoa"
+                    />
+                    <span className="font-normal">A taxa do motoboy é {brl(loja.taxa_entrega)}. Se o endereço for longe, o vendedor confirma o valor antes.</span>
+                  </label>
+                )}
               </fieldset>
 
               <div className="grid gap-3">

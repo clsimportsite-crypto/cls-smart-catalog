@@ -15,6 +15,8 @@ import {
   LogOut,
   Store,
   Tags,
+  Headphones,
+  UserCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +33,8 @@ const ITENS: Item[] = [
   { href: "/painel/importar", rotulo: "Importar", icone: FileUp, celular: true },
   { href: "/painel/produtos", rotulo: "Produtos", icone: Boxes, celular: true },
   { href: "/painel/precos", rotulo: "Preços", icone: Tags },
+  { href: "/painel/acessorios", rotulo: "Acessórios", icone: Headphones },
+  { href: "/painel/revendedores", rotulo: "Revendedores", icone: UserCheck },
   { href: "/painel/vitrine", rotulo: "Vitrine", icone: Store, celular: true },
   { href: "/painel/relatorios", rotulo: "Relatórios", icone: BarChart3 },
   { href: "/painel/equipe", rotulo: "Equipe", icone: Users },

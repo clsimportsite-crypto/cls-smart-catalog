@@ -84,11 +84,11 @@ export default async function PaginaInicio() {
         <div className="rounded-placa bg-tinta p-7 text-white">
           <h2 className="font-display text-[24px] font-semibold tracking-tight">A vitrine de revenda está no ar.</h2>
           <p className="mt-3 max-w-[36ch] text-[15.5px] leading-relaxed text-white/70">
-            Mande o link para os revendedores em vez da lista. O que eles fecham chega em Pedidos, pronto para você confirmar.
+            Cada revendedor do cadastro recebe o próprio link em vez da lista. O que ele fecha, com acessórios e entrega, chega em Pedidos.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
-            <Link href="/painel/vitrine" className="flex h-11 items-center rounded-campo bg-ultramar px-4 text-[15px] font-semibold">
-              Pegar o link
+            <Link href="/painel/revendedores" className="flex h-11 items-center rounded-campo bg-ultramar px-4 text-[15px] font-semibold">
+              Links dos revendedores
             </Link>
             <Link href="/painel/pedidos" className="flex h-11 items-center rounded-campo border border-white/25 px-4 text-[15px] font-semibold">
               Ver pedidos

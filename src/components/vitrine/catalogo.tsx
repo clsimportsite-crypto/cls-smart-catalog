@@ -70,7 +70,7 @@ export function SeloBateria({ unidades, className }: { unidades: Item[]; classNa
 }
 
 /** A loja no topo: quem é, onde retira, como paga e o WhatsApp. */
-export function Cabecalho({ loja, aparelhos }: { loja: DadosVitrine["loja"]; aparelhos: number }) {
+export function Cabecalho({ loja, revendedor, aparelhos }: { loja: DadosVitrine["loja"]; revendedor: string; aparelhos: number }) {
   const chip = "flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13.5px] font-medium text-tinta ring-1 ring-linha";
   return (
     <header className="pt-5">
@@ -85,7 +85,7 @@ export function Cabecalho({ loja, aparelhos }: { loja: DadosVitrine["loja"]; apa
               <span className="absolute h-full w-full animate-ping rounded-full bg-ok opacity-60 motion-reduce:hidden" />
               <span className="h-2 w-2 rounded-full bg-ok" />
             </span>
-            Revenda · {aparelhos} {aparelhos === 1 ? "aparelho" : "aparelhos"} agora
+            Olá, {revendedor.split(" ")[0]} · {aparelhos} {aparelhos === 1 ? "aparelho" : "aparelhos"} agora
           </p>
         </div>
       </div>

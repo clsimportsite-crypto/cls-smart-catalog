@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { resolverPedido } from "../catalogo-actions";
+import { brl } from "@/lib/aparelho";
+import { resolverPedido, taxaPedido } from "../catalogo-actions";
 
 /** Busca pedidos novos a cada 20 s, sem precisar recarregar a página. */
 export function AtualizaSozinho() {
@@ -40,6 +41,39 @@ export function AcoesPedido({ id }: { id: string }) {
         </p>
       )}
     </>
+  );
+}
+
+/** Taxa do motoboy de um pedido esperando: o padrão da loja, que a equipe ajusta se o endereço for longe. */
+export function AjustarTaxa({ id, taxa }: { id: string; taxa: number }) {
+  const router = useRouter();
+  const [valor, setValor] = useState(String(taxa).replace(".", ","));
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, iniciar] = useTransition();
+  return (
+    <span className="mt-1.5 flex flex-wrap items-center gap-2 font-normal">
+      <label className="flex items-center gap-2 text-[14px] text-grafite">
+        Taxa R$
+        <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className="h-10 w-24 rounded-campo border border-linha bg-branco px-2.5 text-right text-[15px] tabular-nums text-tinta" />
+      </label>
+      {valor !== String(taxa).replace(".", ",") && (
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={() =>
+            iniciar(async () => {
+              const r = await taxaPedido(id, valor);
+              setErro(r.erro ?? null);
+              router.refresh();
+            })
+          }
+          className="h-10 rounded-campo bg-ultramar px-3 text-[14px] font-semibold text-white"
+        >
+          Salvar taxa
+        </button>
+      )}
+      {erro ? <span role="alert" className="w-full text-[13.5px] text-[#a3380a]">{erro}</span> : <span className="sr-only">Taxa atual {brl(taxa)}</span>}
+    </span>
   );
 }
 

@@ -20,8 +20,12 @@ export type Item = {
   ate: string | null;
 };
 
+export type Acessorio = { id: string; nome: string; preco: number };
+
 export type DadosVitrine = {
-  loja: { nome: string; whatsapp: string | null; segura_minutos: number; retiradas: string[] };
+  loja: { nome: string; whatsapp: string | null; segura_minutos: number; retiradas: string[]; taxa_entrega: number };
+  revendedor: { nome: string; whatsapp: string };
+  acessorios: Acessorio[];
   agora: string;
   itens: Item[];
 };

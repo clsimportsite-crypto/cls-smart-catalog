@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { carregarSessao } from "@/lib/loja";
 import { lerPreco } from "@/lib/aparelho";
 import { supabaseEnv } from "@/lib/env";
+import { randomBytes } from "node:crypto";
 import { lerLista, comparar, type Existente, type Leitura, type Comparacao } from "@/lib/importar";
 
 export type Resposta = { erro?: string; id?: string };
@@ -127,13 +128,15 @@ export async function resolverPedido(id: string, acao: "confirmar" | "cancelar")
   return { id };
 }
 
-export async function salvarVitrine(d: { whatsapp: string; minutos: string; retiradas: string; responsavel: string }): Promise<Resposta> {
+export async function salvarVitrine(d: { whatsapp: string; minutos: string; retiradas: string; responsavel: string; taxa: string }): Promise<Resposta> {
   const sessao = await carregarSessao();
   if (!sessao.atual) return { erro: "Você não está em nenhuma loja." };
   const whatsapp = d.whatsapp.replace(/\D/g, "");
   if (whatsapp && (whatsapp.length < 10 || whatsapp.length > 13)) return { erro: "O WhatsApp precisa ter DDD (10 a 13 dígitos)." };
   const minutos = Number(d.minutos);
   if (!Number.isInteger(minutos) || minutos < 1 || minutos > 240) return { erro: "O tempo de segurar vai de 1 a 240 minutos." };
+  const taxa = lerPreco(d.taxa || "0");
+  if (!(taxa >= 0) || taxa > 10000) return { erro: "A taxa de entrega precisa ser um valor em reais." };
   const retiradas = d.retiradas
     .split(",")
     .map((r) => r.trim())
@@ -142,7 +145,7 @@ export async function salvarVitrine(d: { whatsapp: string; minutos: string; reti
   const supabase = await createClient();
   const { error, count } = await supabase
     .from("cat_lojas")
-    .update({ whatsapp: whatsapp || null, segura_minutos: minutos, retiradas, responsavel_revenda: d.responsavel.trim().slice(0, 60) || null }, { count: "exact" })
+    .update({ whatsapp: whatsapp || null, segura_minutos: minutos, retiradas, responsavel_revenda: d.responsavel.trim().slice(0, 60) || null, taxa_entrega: taxa }, { count: "exact" })
     .eq("empresa_id", sessao.atual.empresaId);
   if (error || !count) return { erro: "Só o dono e o gerente mudam a vitrine." };
   revalidatePath("/painel/vitrine");
@@ -230,4 +233,88 @@ export async function salvarPrecos(itens: { id: string; preco: string }[]): Prom
   if (error) return { erro: "Não deu para salvar os preços. Nada foi mudado." };
   revalidatePath("/painel", "layout");
   return { salvos: linhas.length };
+}
+
+// ---------------------------------------------------------------------------
+// Revendedores (link pessoal) e acessórios
+// ---------------------------------------------------------------------------
+
+async function gestor() {
+  const sessao = await carregarSessao();
+  const loja = sessao.atual;
+  if (!loja) return { erro: "Você não está em nenhuma loja." } as const;
+  if (loja.papel === "editor") return { erro: "Só o dono e o gerente cuidam disso." } as const;
+  return { loja, supabase: await createClient() } as const;
+}
+
+/** Gera, corta, reativa ou troca o link pessoal de um revendedor do cadastro do CLS Control. */
+export async function linkRevendedor(parceiroId: string, acao: "gerar" | "cortar" | "reativar" | "trocar"): Promise<Resposta> {
+  const g = await gestor();
+  if ("erro" in g) return { erro: g.erro };
+  const { loja, supabase } = g;
+  const alvo = supabase.from("cat_revendedores");
+  const { error } =
+    acao === "gerar"
+      ? await alvo.insert({ empresa_id: loja.empresaId, parceiro_id: parceiroId })
+      : await alvo
+          .update(acao === "trocar" ? { token: randomBytes(12).toString("hex"), ativo: true } : { ativo: acao === "reativar" })
+          .eq("empresa_id", loja.empresaId)
+          .eq("parceiro_id", parceiroId);
+  if (error) return { erro: error.message.includes("cadastro") ? error.message : "Não deu para salvar. Recarregue e tente de novo." };
+  revalidatePath("/painel/revendedores");
+  return {};
+}
+
+/** Guarda o WhatsApp do revendedor no cadastro do CLS Control (vale para os dois sistemas). */
+export async function telefoneRevendedor(parceiroId: string, telefone: string): Promise<Resposta> {
+  const g = await gestor();
+  if ("erro" in g) return { erro: g.erro };
+  const digitos = telefone.replace(/\D/g, "");
+  if (digitos && (digitos.length < 10 || digitos.length > 13)) return { erro: "O WhatsApp precisa ter DDD." };
+  const { error, count } = await g.supabase
+    .from("parceiros")
+    .update({ telefone: digitos || null }, { count: "exact" })
+    .eq("id", parceiroId)
+    .eq("empresa_id", g.loja.empresaId)
+    .eq("tipo", "revenda");
+  if (error || !count) return { erro: "Não deu para salvar o WhatsApp." };
+  revalidatePath("/painel/revendedores");
+  return {};
+}
+
+export async function salvarAcessorio(d: { id?: string; nome: string; preco: string; ativo: boolean }): Promise<Resposta> {
+  const g = await gestor();
+  if ("erro" in g) return { erro: g.erro };
+  const nome = d.nome.trim();
+  const preco = lerPreco(d.preco);
+  if (nome.length < 2 || nome.length > 80) return { erro: "Dê um nome de 2 a 80 letras." };
+  if (!(preco > 0) || preco >= 100000) return { erro: "Preço inválido." };
+  const linha = { nome, preco, ativo: d.ativo };
+  const { error } = d.id
+    ? await g.supabase.from("cat_acessorios").update(linha).eq("id", d.id).eq("empresa_id", g.loja.empresaId)
+    : await g.supabase.from("cat_acessorios").insert({ ...linha, empresa_id: g.loja.empresaId });
+  if (error) return { erro: "Não deu para salvar o acessório." };
+  revalidatePath("/painel/acessorios");
+  return {};
+}
+
+export async function apagarAcessorio(id: string): Promise<Resposta> {
+  const g = await gestor();
+  if ("erro" in g) return { erro: g.erro };
+  const { error } = await g.supabase.from("cat_acessorios").delete().eq("id", id).eq("empresa_id", g.loja.empresaId);
+  if (error) return { erro: "Não deu para apagar." };
+  revalidatePath("/painel/acessorios");
+  return {};
+}
+
+export async function taxaPedido(id: string, taxa: string): Promise<Resposta> {
+  const sessao = await carregarSessao();
+  if (!sessao.atual) return { erro: "Você não está em nenhuma loja." };
+  const valor = lerPreco(taxa || "0");
+  if (!(valor >= 0) || valor > 10000) return { erro: "Taxa inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cat_pedido_taxa", { p_pedido: id, p_taxa: valor });
+  if (error) return { erro: error.message.length < 80 ? error.message : "Não deu para mudar a taxa." };
+  revalidatePath("/painel/pedidos");
+  return {};
 }
