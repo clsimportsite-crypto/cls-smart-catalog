@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { carregarSessao } from "@/lib/loja";
 import { lerPreco } from "@/lib/aparelho";
+import { supabaseEnv } from "@/lib/env";
 import { lerLista, comparar, type Existente, type Leitura, type Comparacao } from "@/lib/importar";
 
 export type Resposta = { erro?: string; id?: string };
@@ -93,6 +94,8 @@ export async function definirFoto(id: string, url: string | null, iguais = false
   const sessao = await carregarSessao();
   if (!sessao.atual) return { erro: "Você não está em nenhuma loja." };
   const eid = sessao.atual.empresaId;
+  // só foto enviada para a pasta da própria loja no armazenamento do catálogo
+  if (url && !url.startsWith(`${new URL(supabaseEnv().url).origin}/storage/v1/object/public/cat-fotos/${eid}/`)) return { erro: "Foto inválida. Envie de novo." };
   const supabase = await createClient();
   const { data: base } = await supabase.from("cat_produtos").select("nome, armazenamento, cor").eq("id", id).eq("empresa_id", eid).single();
   if (!base) return { erro: "Aparelho não encontrado." };
