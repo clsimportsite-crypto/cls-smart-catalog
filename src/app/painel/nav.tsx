@@ -9,7 +9,6 @@ import {
   BarChart3,
   Boxes,
   ChevronsUpDown,
-  ClipboardCheck,
   FileUp,
   House,
   Inbox,
@@ -29,13 +28,12 @@ type Item = { href: string; rotulo: string; icone: LucideIcon; fase?: number; ce
 const ITENS: Item[] = [
   { href: "/painel", rotulo: "Início", icone: House, celular: true },
   { href: "/painel/pedidos", rotulo: "Pedidos", icone: Inbox, celular: true },
-  { href: "/painel/importar", rotulo: "Importar", icone: FileUp, fase: 1 },
-  { href: "/painel/revisao", rotulo: "Revisão", icone: ClipboardCheck, fase: 1 },
+  { href: "/painel/importar", rotulo: "Importar", icone: FileUp, celular: true },
   { href: "/painel/produtos", rotulo: "Produtos", icone: Boxes, celular: true },
-  { href: "/painel/precos", rotulo: "Preços", icone: Tags, fase: 2 },
+  { href: "/painel/precos", rotulo: "Preços", icone: Tags },
   { href: "/painel/vitrine", rotulo: "Vitrine", icone: Store, celular: true },
-  { href: "/painel/relatorios", rotulo: "Relatórios", icone: BarChart3, fase: 5 },
-  { href: "/painel/equipe", rotulo: "Equipe", icone: Users, celular: true },
+  { href: "/painel/relatorios", rotulo: "Relatórios", icone: BarChart3 },
+  { href: "/painel/equipe", rotulo: "Equipe", icone: Users },
 ];
 
 function ativo(caminho: string, href: string) {

@@ -131,6 +131,13 @@ export const NOME_PAGAMENTO: Record<string, string> = {
   pix_cartao: "Entrada no Pix + cartão",
 };
 
+/** "4.900", "4900,50" e "4900.50" viram número. Ponto seguido de 3 dígitos é milhar; o resto é centavo. */
+export function lerPreco(v: string): number {
+  const s = v.replace(/[^\d.,]/g, "");
+  if (s.includes(",")) return Number(s.replace(/\./g, "").replace(",", "."));
+  return Number(/^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s);
+}
+
 export function brl(valor: number): string {
   return "R$ " + valor.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }

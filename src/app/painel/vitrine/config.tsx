@@ -7,9 +7,9 @@ import { salvarVitrine } from "../catalogo-actions";
 const campoCss = "h-12 w-full rounded-campo border border-linha bg-branco px-3 text-[15.5px] text-tinta disabled:bg-titanio disabled:text-grafite";
 const rotulo = "grid gap-1.5 text-[13.5px] font-medium text-grafite";
 
-export function ConfigVitrine({ link, whatsapp, minutos, retiradas, podeMudar }: { link: string; whatsapp: string; minutos: number; retiradas: string; podeMudar: boolean }) {
+export function ConfigVitrine({ link, whatsapp, minutos, retiradas, responsavel, podeMudar }: { link: string; whatsapp: string; minutos: number; retiradas: string; responsavel: string; podeMudar: boolean }) {
   const [copiado, setCopiado] = useState(false);
-  const [d, setD] = useState({ whatsapp, minutos: String(minutos), retiradas });
+  const [d, setD] = useState({ whatsapp, minutos: String(minutos), retiradas, responsavel });
   const [msg, setMsg] = useState<{ erro?: boolean; texto: string } | null>(null);
   const [salvando, iniciar] = useTransition();
 
@@ -60,6 +60,10 @@ export function ConfigVitrine({ link, whatsapp, minutos, retiradas, podeMudar }:
         <label className={rotulo}>
           Pontos de retirada, separados por vírgula
           <input value={d.retiradas} onChange={(e) => setD({ ...d, retiradas: e.target.value })} placeholder="Caxias, Recreio" disabled={!podeMudar} className={campoCss} />
+        </label>
+        <label className={rotulo}>
+          Quem recebe a tarefa do pedido no CLS Control (nome como está lá)
+          <input value={d.responsavel} onChange={(e) => setD({ ...d, responsavel: e.target.value })} placeholder="Marta" disabled={!podeMudar} className={campoCss} />
         </label>
         {msg && (
           <p role={msg.erro ? "alert" : "status"} className={msg.erro ? "rounded-campo bg-alerta-claro px-4 py-3 text-[14.5px] text-[#a3380a]" : "rounded-campo bg-ok-claro px-4 py-3 text-[14.5px] text-[#075c3f]"}>

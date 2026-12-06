@@ -19,13 +19,13 @@ function saudacao() {
 // Situação real de cada fase do projeto. Atualizada a cada entrega.
 const FASES = [
   { n: 0, nome: "Fundação", estado: "pronta" },
-  { n: 1, nome: "Importação inteligente", estado: "construindo" },
-  { n: 2, nome: "Produtos e preços", estado: "construindo" },
-  { n: 3, nome: "Fotos certas", estado: "depois" },
-  { n: 4, nome: "Vitrine e WhatsApp", estado: "construindo" },
-  { n: 5, nome: "Painel de números", estado: "depois" },
+  { n: 1, nome: "Importação da lista", estado: "pronta" },
+  { n: 2, nome: "Produtos e preços", estado: "pronta" },
+  { n: 3, nome: "Fotos reais", estado: "pronta" },
+  { n: 4, nome: "Vitrine e aviso de pedido", estado: "pronta" },
+  { n: 5, nome: "Painel de números", estado: "pronta" },
   { n: 6, nome: "Outras lojas", estado: "depois" },
-] as const;
+] as { n: number; nome: string; estado: "pronta" | "construindo" | "depois" }[];
 
 export default async function PaginaInicio() {
   const sessao = await carregarSessao();

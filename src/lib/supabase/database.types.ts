@@ -557,6 +557,7 @@ export type Database = {
           nome: string
           publicada: boolean
           retiradas: string[]
+          responsavel_revenda: string | null
           segura_minutos: number
           slug: string
           token_revenda: string
@@ -578,6 +579,7 @@ export type Database = {
           nome: string
           publicada?: boolean
           retiradas?: string[]
+          responsavel_revenda?: string | null
           segura_minutos?: number
           slug: string
           token_revenda?: string
@@ -599,6 +601,7 @@ export type Database = {
           nome?: string
           publicada?: boolean
           retiradas?: string[]
+          responsavel_revenda?: string | null
           segura_minutos?: number
           slug?: string
           token_revenda?: string
@@ -3549,7 +3552,10 @@ export type Database = {
     Functions: {
       baixar_entrega: { Args: { p_pedido: string }; Returns: number }
       cat_gestor: { Args: { eid: string }; Returns: boolean }
+      cat_importar_aplicar: { Args: { p_empresa: string; p_texto: string; p_ops: Json }; Returns: Json }
       cat_membro: { Args: { eid: string }; Returns: boolean }
+      cat_relatorio_revenda: { Args: { p_empresa: string; p_dias?: number }; Returns: Json }
+      cat_revenda_visita: { Args: { p_token: string; p_sessao: string }; Returns: undefined }
       cat_papel: { Args: { eid: string }; Returns: string }
       cat_pedido_resolver: { Args: { p_pedido: string; p_acao: string }; Returns: string }
       cat_revenda_pedir: {

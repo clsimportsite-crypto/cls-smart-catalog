@@ -12,7 +12,7 @@ export default async function PaginaVitrine() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("cat_lojas")
-    .select("token_revenda, whatsapp, segura_minutos, retiradas")
+    .select("token_revenda, whatsapp, segura_minutos, retiradas, responsavel_revenda")
     .eq("empresa_id", loja.empresaId)
     .maybeSingle();
 
@@ -27,7 +27,7 @@ export default async function PaginaVitrine() {
         Em vez de mandar a lista, mande este link. Quem tem o link vê os aparelhos, pega os que quer e o pedido chega em Pedidos.
       </p>
       {data ? (
-        <ConfigVitrine link={link} whatsapp={data.whatsapp ?? ""} minutos={data.segura_minutos} retiradas={data.retiradas.join(", ")} podeMudar={loja.papel !== "editor"} />
+        <ConfigVitrine link={link} whatsapp={data.whatsapp ?? ""} minutos={data.segura_minutos} retiradas={data.retiradas.join(", ")} responsavel={data.responsavel_revenda ?? ""} podeMudar={loja.papel !== "editor"} />
       ) : (
         <p role="alert" className="mt-8 rounded-campo bg-alerta-claro px-4 py-3 text-[15px] text-[#a3380a]">
           Não deu para carregar a vitrine. Recarregue a página.

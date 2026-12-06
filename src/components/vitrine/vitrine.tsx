@@ -82,6 +82,7 @@ export function Vitrine({ token, inicial }: { token: string; inicial: DadosVitri
       // fica nos cartões
     }
     if (inicial) acertarRelogio(inicial.agora);
+    if (sessao.current) supabase.rpc("cat_revenda_visita", { p_token: token, p_sessao: sessao.current }).then(() => {}); // conta visita; falha não atrapalha
     carregar();
     const t = setInterval(() => document.visibilityState === "visible" && carregar(), 10_000);
     const voltar = () => document.visibilityState === "visible" && carregar();

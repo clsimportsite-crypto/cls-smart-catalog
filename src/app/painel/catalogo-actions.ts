@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { carregarSessao } from "@/lib/loja";
+import { lerPreco } from "@/lib/aparelho";
+import { lerLista, comparar, type Existente, type Leitura, type Comparacao } from "@/lib/importar";
 
 export type Resposta = { erro?: string; id?: string };
 
@@ -23,12 +25,6 @@ const CONDICOES = ["lacrado", "seminovo", "usado", "cpo"];
 const STATUS = ["ativo", "indisponivel", "vendido", "arquivado"];
 const texto = (v: string) => v.trim() || null;
 
-/** "4.900", "4900,50" e "4900.50" viram número. Ponto seguido de 3 dígitos é milhar; o resto é centavo. */
-function lerPreco(v: string): number {
-  const s = v.replace(/[^\d.,]/g, "");
-  if (s.includes(",")) return Number(s.replace(/\./g, "").replace(",", "."));
-  return Number(/^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s);
-}
 
 function slugDe(...partes: (string | null)[]) {
   const base = partes
@@ -92,12 +88,30 @@ export async function salvarProduto(d: DadosProduto): Promise<Resposta> {
   return { id };
 }
 
-export async function definirFoto(id: string, url: string | null): Promise<Resposta> {
+/** Põe ou tira a foto. Com "iguais", vale para todas as unidades do mesmo modelo, memória e cor. Apaga do armazenamento a foto que ninguém mais usa. */
+export async function definirFoto(id: string, url: string | null, iguais = false): Promise<Resposta> {
   const sessao = await carregarSessao();
   if (!sessao.atual) return { erro: "Você não está em nenhuma loja." };
+  const eid = sessao.atual.empresaId;
   const supabase = await createClient();
-  const { error } = await supabase.from("cat_produtos").update({ foto_url: url }).eq("id", id).eq("empresa_id", sessao.atual.empresaId);
+  const { data: base } = await supabase.from("cat_produtos").select("nome, armazenamento, cor").eq("id", id).eq("empresa_id", eid).single();
+  if (!base) return { erro: "Aparelho não encontrado." };
+
+  let alvo = supabase.from("cat_produtos").select("id, foto_url").eq("empresa_id", eid);
+  alvo = iguais
+    ? alvo.eq("nome", base.nome).neq("status", "arquivado").filter("armazenamento", base.armazenamento ? "eq" : "is", base.armazenamento ?? null).filter("cor", base.cor ? "eq" : "is", base.cor ?? null)
+    : alvo.eq("id", id);
+  const { data: linhas } = await alvo;
+  const ids = (linhas ?? []).map((l) => l.id);
+  const { error } = await supabase.from("cat_produtos").update({ foto_url: url }).in("id", ids.length ? ids : [id]);
   if (error) return { erro: "Não deu para salvar a foto." };
+
+  const antigas = [...new Set((linhas ?? []).map((l) => l.foto_url).filter((f): f is string => Boolean(f) && f !== url))];
+  for (const f of antigas) {
+    const { count } = await supabase.from("cat_produtos").select("id", { count: "exact", head: true }).eq("foto_url", f);
+    const caminho = f.split("/cat-fotos/")[1];
+    if (!count && caminho) await supabase.storage.from("cat-fotos").remove([decodeURIComponent(caminho)]);
+  }
   revalidatePath("/painel/produtos");
   return { id };
 }
@@ -110,7 +124,7 @@ export async function resolverPedido(id: string, acao: "confirmar" | "cancelar")
   return { id };
 }
 
-export async function salvarVitrine(d: { whatsapp: string; minutos: string; retiradas: string }): Promise<Resposta> {
+export async function salvarVitrine(d: { whatsapp: string; minutos: string; retiradas: string; responsavel: string }): Promise<Resposta> {
   const sessao = await carregarSessao();
   if (!sessao.atual) return { erro: "Você não está em nenhuma loja." };
   const whatsapp = d.whatsapp.replace(/\D/g, "");
@@ -125,9 +139,92 @@ export async function salvarVitrine(d: { whatsapp: string; minutos: string; reti
   const supabase = await createClient();
   const { error, count } = await supabase
     .from("cat_lojas")
-    .update({ whatsapp: whatsapp || null, segura_minutos: minutos, retiradas }, { count: "exact" })
+    .update({ whatsapp: whatsapp || null, segura_minutos: minutos, retiradas, responsavel_revenda: d.responsavel.trim().slice(0, 60) || null }, { count: "exact" })
     .eq("empresa_id", sessao.atual.empresaId);
   if (error || !count) return { erro: "Só o dono e o gerente mudam a vitrine." };
   revalidatePath("/painel/vitrine");
   return {};
+}
+
+// ---------------------------------------------------------------------------
+// Fase 1: importar a lista colada
+// ---------------------------------------------------------------------------
+
+async function compararComCatalogo(texto: string) {
+  const sessao = await carregarSessao();
+  const loja = sessao.atual;
+  if (!loja) throw new Error("Você não está em nenhuma loja.");
+  const supabase = await createClient();
+  const eid = loja.empresaId;
+  const [{ data: produtos, error }, { data: precos }, { data: reservas }] = await Promise.all([
+    supabase
+      .from("cat_produtos")
+      .select("id, nome, armazenamento, detalhe, condicao, cor, bateria, status")
+      .eq("empresa_id", eid)
+      .in("status", ["ativo", "indisponivel"]),
+    supabase.from("cat_precos").select("produto_id, preco_vista").eq("empresa_id", eid).eq("canal", "revenda"),
+    supabase.from("cat_reservas").select("produto_id, ate, pedido_id").eq("empresa_id", eid),
+  ]);
+  if (error) throw new Error("Não deu para ler o catálogo. Tente de novo.");
+  const agora = Date.now();
+  const existentes: Existente[] = (produtos ?? []).map((p) => ({
+    ...p,
+    preco: precos?.find((x) => x.produto_id === p.id)?.preco_vista ?? null,
+    travado: Boolean(reservas?.some((r) => r.produto_id === p.id && (r.pedido_id || new Date(r.ate).getTime() > agora))),
+  }));
+  const leitura = lerLista(texto);
+  return { loja, supabase, leitura, comparacao: comparar(leitura.unidades, existentes) };
+}
+
+export type Previa = { erro?: string; leitura?: Leitura; comparacao?: Comparacao };
+
+export async function previaImportacao(texto: string): Promise<Previa> {
+  if (texto.length > 50_000) return { erro: "A lista está grande demais. Cole até 50 mil caracteres." };
+  try {
+    const { leitura, comparacao } = await compararComCatalogo(texto);
+    return { leitura, comparacao };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+export type Aplicado = { erro?: string; criados?: number; mudados?: number; saidos?: number };
+
+/** Lê e compara de novo no servidor (o catálogo pode ter mudado desde a prévia) e grava tudo de uma vez. */
+export async function aplicarImportacao(texto: string, tirarAusentes: boolean): Promise<Aplicado> {
+  if (texto.length > 50_000) return { erro: "A lista está grande demais." };
+  try {
+    const { loja, supabase, comparacao: c } = await compararComCatalogo(texto);
+    if (loja.papel === "editor") return { erro: "Só o dono e o gerente importam a lista." };
+    const ops = {
+      criar: c.novos.map(({ num: _n, linha: _l, ...u }) => u),
+      mudar: c.mudam.map((m) => ({ id: m.existente.id, preco: m.lida.preco })),
+      sair: tirarAusentes ? c.saem.map((e) => e.id) : [],
+    };
+    const { data, error } = await supabase.rpc("cat_importar_aplicar", { p_empresa: loja.empresaId, p_texto: texto, p_ops: ops });
+    if (error) return { erro: error.message.includes("gerente") ? error.message : "Não deu para aplicar a lista. Nada foi mudado." };
+    revalidatePath("/painel", "layout");
+    return data as Aplicado;
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+/** Fase 2: grava vários preços de uma vez. */
+export async function salvarPrecos(itens: { id: string; preco: string }[]): Promise<Resposta & { salvos?: number }> {
+  const sessao = await carregarSessao();
+  const loja = sessao.atual;
+  if (!loja) return { erro: "Você não está em nenhuma loja." };
+  if (loja.papel === "editor") return { erro: "Só o dono e o gerente mudam preço." };
+  const linhas = itens.map((i) => ({ id: i.id, preco: lerPreco(i.preco) }));
+  if (!linhas.length) return { salvos: 0 };
+  if (linhas.some((l) => !(l.preco > 0) || l.preco > 1_000_000)) return { erro: "Tem preço vazio ou inválido. Confira os campos em vermelho." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("cat_precos").upsert(
+    linhas.map((l) => ({ empresa_id: loja.empresaId, produto_id: l.id, canal: "revenda", preco_vista: l.preco, origem: "manual" })),
+    { onConflict: "produto_id,canal" },
+  );
+  if (error) return { erro: "Não deu para salvar os preços. Nada foi mudado." };
+  revalidatePath("/painel", "layout");
+  return { salvos: linhas.length };
 }

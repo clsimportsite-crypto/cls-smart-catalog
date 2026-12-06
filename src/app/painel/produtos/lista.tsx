@@ -87,6 +87,9 @@ function Formulario({
     });
   }
 
+  // lacrado é igual de fábrica: uma foto serve para todos da mesma cor; seminovo tem a foto da própria unidade
+  const [iguais, setIguais] = useState(unidade?.condicao !== "seminovo" && unidade?.condicao !== "usado");
+
   async function trocarFoto(f: File | undefined) {
     if (!f || !unidade) return;
     setErro(null);
@@ -96,7 +99,7 @@ function Formulario({
       const supabase = createClient();
       const { error } = await supabase.storage.from("cat-fotos").upload(caminho, await reduzir(f), { contentType: "image/jpeg" });
       if (error) throw error;
-      const r = await definirFoto(unidade.id, supabase.storage.from("cat-fotos").getPublicUrl(caminho).data.publicUrl);
+      const r = await definirFoto(unidade.id, supabase.storage.from("cat-fotos").getPublicUrl(caminho).data.publicUrl, iguais);
       if (r.erro) throw new Error(r.erro);
       router.refresh();
     } catch {
@@ -109,7 +112,7 @@ function Formulario({
   function tirarFoto() {
     if (!unidade) return;
     iniciar(async () => {
-      const r = await definirFoto(unidade.id, null);
+      const r = await definirFoto(unidade.id, null, iguais);
       if (r.erro) return setErro(r.erro);
       router.refresh();
     });
@@ -188,7 +191,11 @@ function Formulario({
               <Trash2 size={15} aria-hidden /> Voltar ao desenho
             </button>
           )}
-          <span className="text-[13.5px] text-grafite">Sem foto, a vitrine mostra o desenho na cor do aparelho.</span>
+          <label className="flex items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={iguais} onChange={(e) => setIguais(e.target.checked)} className="h-4 w-4 accent-ultramar" />
+            Valer para todos iguais (mesmo modelo, memória e cor)
+          </label>
+          <span className="w-full text-[13.5px] text-grafite">Sem foto, a vitrine mostra o desenho na cor do aparelho.</span>
         </div>
       )}
 
